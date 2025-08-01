@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Task Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-4xl">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">Daily Task Manager</h1>
+            <p class="text-gray-600" id="currentDate"></p>
+        </div>
+
+        <!-- Add Task Form -->
+        <div class="bg-white rounded-xl shadow-lg p-6 mb-8">
+            <h2 class="text-xl font-semibold text-gray-800 mb-4">Add New Task</h2>
+            <div class="flex flex-col md:flex-row gap-4">
+                <input 
+                    type="date" 
+                    id="taskDate" 
+                    class="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                <input 
+                    type="text" 
+                    id="taskName" 
+                    placeholder="Enter task name..." 
+                    class="flex-2 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                <button 
+                    onclick="addTask()" 
+                    class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+                >
+                    Add Task
+                </button>
+            </div>
+        </div>
+
+        <!-- Tasks List -->
+        <div class="bg-white rounded-xl shadow-lg p-6">
+            <h2 class="text-xl font-semibold text-gray-800 mb-4">Your Tasks</h2>
+            <div id="tasksList" class="space-y-3">
+                <!-- Tasks will be added here dynamically -->
+            </div>
+            <div id="emptyState" class="text-center py-12 text-gray-500">
+                <div class="text-6xl mb-4">📝</div>
+                <p class="text-lg">No tasks yet. Add your first task above!</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let tasks = JSON.parse(localStorage.getItem('dailyTasks')) || [];
+        let taskIdCounter = parseInt(localStorage.getItem('taskIdCounter')) || 1;
+
+        // Set current date
+        document.getElementById('currentDate').textContent = new Date().toLocaleDateString('en-US', {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+        });
+
+        // Set default date to today
+        document.getElementById('taskDate').value = new Date().toISOString().split('T')[0];
+
+        function addTask() {
+            const dateInput = document.getElementById('taskDate');
+            const nameInput = document.getElementById('taskName');
+            
+            if (!nameInput.value.trim()) {
+                alert('Please enter a task name!');
+                return;
+            }
+
+            const task = {
+                id: taskIdCounter++,
+                date: dateInput.value,
+                name: nameInput.value.trim(),
+                status: 'pending'
+            };
+
+            tasks.unshift(task);
+            saveToStorage();
+            renderTasks();
+            
+            // Clear input
+            nameInput.value = '';
+            nameInput.focus();
+        }
+
+        function updateTaskStatus(taskId, newStatus) {
+            const task = tasks.find(t => t.id === taskId);
+            if (task) {
+                task.status = newStatus;
+                saveToStorage();
+                renderTasks();
+            }
+        }
+
+        function deleteTask(taskId) {
+            if (confirm('Are you sure you want to delete this task?')) {
+                tasks = tasks.filter(t => t.id !== taskId);
+                saveToStorage();
+                renderTasks();
+            }
+        }
+
+        function getStatusColor(status) {
+            switch(status) {
+                case 'completed': return 'bg-green-100 text-green-800 border-green-200';
+                case 'in-progress': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+                case 'pending': return 'bg-gray-100 text-gray-800 border-gray-200';
+                default: return 'bg-gray-100 text-gray-800 border-gray-200';
+            }
+        }
+
+        function getStatusIcon(status) {
+            switch(status) {
+                case 'completed': return '✅';
+                case 'in-progress': return '⏳';
+                case 'pending': return '⏸️';
+                default: return '⏸️';
+            }
+        }
+
+        function renderTasks() {
+            const tasksList = document.getElementById('tasksList');
+            const emptyState = document.getElementById('emptyState');
+            
+            if (tasks.length === 0) {
+                tasksList.innerHTML = '';
+                emptyState.style.display = 'block';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+            
+            // Sort tasks by date (newest first)
+            const sortedTasks = [...tasks].sort((a, b) => new Date(b.date) - new Date(a.date));
+            
+            tasksList.innerHTML = sortedTasks.map(task => `
+                <div class="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:shadow-md transition-shadow">
+                    <div class="flex items-center space-x-4 flex-1">
+                        <div class="text-2xl">${getStatusIcon(task.status)}</div>
+                        <div class="flex-1">
+                            <div class="flex items-center space-x-3 mb-1">
+                                <h3 class="font-medium text-gray-800 ${task.status === 'completed' ? 'line-through' : ''}">${task.name}</h3>
+                                <span class="px-2 py-1 text-xs font-medium rounded-full border ${getStatusColor(task.status)}">
+                                    ${task.status.replace('-', ' ').toUpperCase()}
+                                </span>
+                            </div>
+                            <p class="text-sm text-gray-500">${new Date(task.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <select 
+                            onchange="updateTaskStatus(${task.id}, this.value)" 
+                            class="px-3 py-1 text-sm border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        >
+                            <option value="pending" ${task.status === 'pending' ? 'selected' : ''}>Pending</option>
+                            <option value="in-progress" ${task.status === 'in-progress' ? 'selected' : ''}>In Progress</option>
+                            <option value="completed" ${task.status === 'completed' ? 'selected' : ''}>Completed</option>
+                        </select>
+                        <button 
+                            onclick="deleteTask(${task.id})" 
+                            class="px-3 py-1 text-sm text-red-600 hover:bg-red-50 rounded transition-colors"
+                            title="Delete task">
+                          <div class="bg-green-500 text-white rounded-md p-3" > rendering simulation tolerance value  
+                        <h1 class="text-white"> CLASS + "FONT - SMALL</h1>
+                        <span class="bg-black text-yellow px-2 py-1 mt-2 rounded-md">🗑️</span>
+                        </div>    
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function saveToStorage() {
+            localStorage.setItem('dailyTasks', JSON.stringify(tasks));
+            localStorage.setItem('taskIdCounter', taskIdCounter.toString());
+        }
+
+        // Allow adding task with Enter key
+        document.getElementById('taskName').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                addTask();
+            }
+        });
+
+        // Initial render
+        renderTasks();
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'968535e153b63e3a',t:'MTc1NDA0OTk5Ny4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
